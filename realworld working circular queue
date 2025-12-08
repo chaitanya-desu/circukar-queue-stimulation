@@ -1,0 +1,135 @@
+/* bank_queue.c
+   Standard real-world example: Bank Teller Queue Simulation
+
+   - Uses an array-based circular queue to model customers waiting at a bank.
+   - Each customer has: ticket id, name, number of transactions (service time units).
+   - Console menu to: arrive (add customer), serve next (teller serves one customer), view queue, simulate auto-arrivals, exit.
+   - Shows clear output in the console (the "output window") demonstrating queue behavior.
+
+   Compile: gcc bank_queue.c -o bank_queue
+   Run: ./bank_queue
+*/
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define Q_MAX 6
+#define NAME_LEN 32
+
+typedef struct {
+    int ticket_id;
+    char name[NAME_LEN];
+    int transactions; // number of transactions -> units of service time
+} Customer;
+
+typedef struct {
+    Customer data[Q_MAX];
+    int front;
+    int rear;
+    int size;
+} CircularQueue;
+
+void initQueue(CircularQueue *q) { q->front = q->rear = q->size = 0; }
+int isFull(CircularQueue *q) { return q->size == Q_MAX; }
+int isEmpty(CircularQueue *q) { return q->size == 0; }
+
+int enqueue(CircularQueue *q, Customer c) {
+    if (isFull(q)) return 0;
+    q->data[q->rear] = c;
+    q->rear = (q->rear + 1) % Q_MAX;
+    q->size++;
+    return 1;
+}
+
+int dequeue(CircularQueue *q, Customer *c) {
+    if (isEmpty(q)) return 0;
+    *c = q->data[q->front];
+    q->front = (q->front + 1) % Q_MAX;
+    q->size--;
+    return 1;
+}
+
+void displayQueue(CircularQueue *q) {
+    if (isEmpty(q)) { printf("[Bank] No customers waiting.\n"); return; }
+    printf("[Bank] Waiting customers (front -> rear):\n");
+    int idx = q->front;
+    for (int i = 0; i < q->size; ++i) {
+        Customer *p = &q->data[idx];
+        printf("  Ticket %d | %s | Transactions: %d\n", p->ticket_id, p->name, p->transactions);
+        idx = (idx + 1) % Q_MAX;
+    }
+}
+
+int next_ticket() { static int t = 1; return t++; }
+
+void addCustomerInteractive(CircularQueue *q) {
+    if (isFull(q)) { printf("[Bank] Queue full — please wait.\n"); return; }
+    Customer c;
+    c.ticket_id = next_ticket();
+    printf("Enter customer name: ");
+    if (fgets(c.name, NAME_LEN, stdin) == NULL) return;
+    c.name[strcspn(c.name, "\n")] = '\0';
+    char buf[16];
+    printf("Enter number of transactions (1-10): ");
+    if (fgets(buf, sizeof(buf), stdin) == NULL) return;
+    c.transactions = atoi(buf);
+    if (c.transactions < 1) c.transactions = 1;
+
+    enqueue(q, c);
+    printf("[Bank] Customer added: Ticket %d — %s (%d transactions)\n", c.ticket_id, c.name, c.transactions);
+}
+
+void serveNext(CircularQueue *q) {
+    Customer c;
+    if (!dequeue(q, &c)) { printf("[Bank] No customers to serve.\n"); return; }
+    printf("[Bank] Serving Ticket %d — %s (transactions: %d)\n", c.ticket_id, c.name, c.transactions);
+    for (int i = 1; i <= c.transactions; ++i) {
+        printf("   Processing transaction %d of %d...\n", i, c.transactions);
+        // In a real sim you could sleep to show time passing.
+    }
+    printf("[Bank] Ticket %d completed.\n", c.ticket_id);
+}
+
+void autoArrivals(CircularQueue *q) {
+    // Add several sample customers automatically (useful for demo)
+    Customer c1 = { next_ticket(), "Ravi", 2 };
+    Customer c2 = { next_ticket(), "Meera", 3 };
+    Customer c3 = { next_ticket(), "Karan", 1 };
+    enqueue(q, c1); enqueue(q, c2); enqueue(q, c3);
+    printf("[Bank] Auto-added 3 customers for demo.\n");
+}
+
+void menu() {
+    printf("\n--- Bank Teller Queue (Circular Queue) ---\n");
+    printf("1. New customer arrives\n");
+    printf("2. Serve next customer\n");
+    printf("3. View waiting queue\n");
+    printf("4. Auto-arrival demo\n");
+    printf("5. Exit\n");
+    printf("Choose: ");
+}
+
+int main() {
+    CircularQueue bank;
+    initQueue(&bank);
+    printf("Bank Teller Queue Simulation — Capacity: %d customers\n", Q_MAX);
+    autoArrivals(&bank);
+    displayQueue(&bank);
+
+    char choice[8];
+    while (1) {
+        menu();
+        if (fgets(choice, sizeof(choice), stdin) == NULL) break;
+        int opt = atoi(choice);
+        switch (opt) {
+            case 1: addCustomerInteractive(&bank); break;
+            case 2: serveNext(&bank); break;
+            case 3: displayQueue(&bank); break;
+            case 4: autoArrivals(&bank); break;
+            case 5: printf("Goodbye — thank you for visiting the bank simulation.\n"); return 0;
+            default: printf("Invalid choice. Try again.\n");
+        }
+    }
+    return 0;
+}
